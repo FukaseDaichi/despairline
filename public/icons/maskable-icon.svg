@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#111"/>
+  <rect x="52" y="52" width="408" height="408" rx="38" fill="#dedede"/>
+  <path d="M92 116h112l34 58-34 58H92zM92 254h112l34 58-34 58H92z" fill="#050505"/>
+  <path d="M270 118h150v108H270zM270 256h150v108H270z" fill="#fff" stroke="#777" stroke-width="8"/>
+  <text x="151" y="196" fill="#fff" font-family="serif" font-size="88" text-anchor="middle">1</text>
+  <text x="151" y="334" fill="#fff" font-family="serif" font-size="88" text-anchor="middle">2</text>
+  <text x="352" y="438" fill="#111" font-family="serif" font-size="86" text-anchor="middle">改</text>
+</svg>
