@@ -1,116 +1,143 @@
-# 絶望ライン コマンドボード 仕様書
+# 絶望ライン コマンドボード 設計書
+
+最終更新: 2026-05-06
+
+このドキュメントは、現在のソースコードを正として整理した実装済み設計書である。
 
 ## 1. 概要
 
-「絶望ライン コマンドボード」は、謎解きゲーム用のコマンドボードを iPad Safari で操作するための PWA 風 Web アプリである。
+「絶望ライン コマンドボード」は、謎解きゲーム中に使用するコマンドボードを iPad Safari で操作するための PWA 風 Web アプリである。
 
-ユーザーは 12 種類のコマンドパネルから最大 4 つを選び、画面上の 1〜4 番スロットへドラッグ＆ドロップで配置する。ホーム画面に追加して単体アプリのように使うことを想定し、静的サイトとして GitHub Pages へデプロイできる構成にする。
+プレイヤーは GM によって解放されたコマンドパネルだけを右側のパレットで確認できる。解放済みパネルは、左側の 1〜4 番スロットへドラッグ＆ドロップで最大 4 つまで配置できる。
 
-本仕様書は実装前の設計を定義する。現時点では実装ファイルは作成しない。
+画面全体は固定表示で、スクロールは右側のコマンドパネル一覧だけに限定する。
 
-## 2. 目的
+## 2. 技術スタック
 
-- 謎解きゲーム中に、プレイヤーが選択したコマンドを視覚的に並べられるようにする。
-- 参考画像に近い白黒・グレー基調の「謎解き風コマンドボード」を再現する。
-- iPad Safari のタッチ操作で、迷わずパネルを配置・移動・解除できるようにする。
-- 文言、アイコン、画像素材を後から差し替えやすいデータ駆動の設計にする。
+- Next.js App Router
+- React
+- TypeScript
+- Tailwind CSS
+- `@dnd-kit/core`
+- localStorage
+- 静的エクスポート: `output: "export"`
+- 配信想定: GitHub Pages
+- 主対象端末: iPad Safari
 
-## 3. 対象環境
+主要設定:
 
-- 主対象: iPad Safari、横向き
-- 副対象: iPad Safari、縦向き
-- 開発環境: Next.js App Router、TypeScript、Tailwind CSS
-- 配信環境: GitHub Pages
-- 出力方式: 静的エクスポート、`output: "export"`
+- `next.config.ts`
+  - `output: "export"`
+  - `trailingSlash: true`
+  - `images.unoptimized: true`
+  - `NEXT_PUBLIC_BASE_PATH` が指定された場合、`basePath` と `assetPrefix` に反映する
+- `app/layout.tsx`
+  - アプリ名: `絶望ライン コマンドボード`
+  - manifest: `/manifest.webmanifest`
+  - Apple Web App 設定あり
 
-## 4. 非目標
+## 3. 画面構成
 
-- サーバーサイド API は作らない。
-- 認証機能は作らない。
-- 複数端末間の同期は行わない。
-- 初期実装では高度なアニメーションやゲーム進行ロジックは扱わない。
-- 参考画像のピクセル完全再現は目指さず、雰囲気と操作性を優先する。
+### 3.1 全体
 
-## 5. 技術要件
+画面は `100dvh` 固定で表示する。`html`、`body`、`main` は全体スクロールを発生させない。
 
-### 5.1 フレームワーク
+レイアウト:
 
-- Next.js App Router を使用する。
-- TypeScript を使用する。
-- Tailwind CSS を使用する。
-- 静的エクスポートに対応するため、Next.js 設定に `output: "export"` を指定する。
+- 上部: ヘッダー
+- 左側: 配置スロット
+- 右側: コマンドパネル
 
-### 5.2 GitHub Pages 対応
+右側のコマンドパネルエリアだけ `overflow-y-auto` でスクロール可能とする。
 
-- 静的ファイルを `out/` に出力できる構成にする。
-- GitHub Pages のサブパス配信を考慮し、必要に応じて `basePath` と `assetPrefix` を設定できるようにする。
-- `next/image` を使用する場合は、静的エクスポートに適した設定にする。最小構成では通常の `img` または CSS ベースのアイコン表現を優先してよい。
-- README に以下を記載する。
-  - セットアップ手順
-  - 開発サーバー起動手順
-  - 静的ビルド手順
-  - GitHub Pages へのデプロイ手順
+### 3.2 ヘッダー
 
-### 5.3 PWA 風対応
+表示内容:
 
-- `public/manifest.webmanifest` を用意する。
-- ホーム画面追加を想定し、アプリ名、短縮名、表示モード、テーマカラー、背景色、アイコンを定義する。
-- iPad Safari 向けに `apple-mobile-web-app-capable`、`apple-mobile-web-app-title`、`apple-mobile-web-app-status-bar-style` などのメタ情報を設定する。
-- Apple touch icon を設定する。
-- 初期実装では Service Worker による完全オフライン対応は必須にしない。ただし、後から追加できる構成にする。
+- 小見出し: `絶望ライン`
+- タイトル: `コマンドボード`
+- 右上: 設定アイコン
 
-### 5.4 ドラッグ＆ドロップ
+設定アイコンは通常の設定導線として見えるが、GM モードへ入るには 5 回タップが必要である。
 
-- iPad のタッチ操作に強いライブラリを使用してよい。
-- 第一候補は `@dnd-kit/core` とする。
-- タッチ操作では以下を考慮する。
-  - 長押ししなくても自然にドラッグできること。
-  - ドラッグ中にページスクロールが暴発しにくいこと。
-  - ドロップ対象が視覚的に分かること。
-  - ドラッグ中のパネルが指の下でも見失いにくいこと。
+### 3.3 配置スロット
 
-## 6. 画面構成
+左側に 1〜4 番のスロットを縦に並べる。
 
-### 6.1 全体レイアウト
+各スロット:
 
-画面は大きく以下の 3 領域で構成する。
+- 左: 黒い矢印型の番号ラベル
+- 右: 白いカード状のドロップエリア
+- 空の場合: `未配置`
+- 配置済みの場合: `PlacedCommandCard` を表示
 
-1. ヘッダー
-2. コマンドボード
-3. コマンドパレット
+配置スロットの上部には `全解除` ボタンを配置する。`全解除` は盤面の配置状態と入力値を空にするが、GM のコマンド表示設定は消さない。
 
-主想定である iPad 横向きでは、上から順にヘッダー、4 スロットのボード、下部または右側にコマンドパレットを配置する。初期実装では下部パレットを基本とする。
+### 3.4 コマンドパネル
 
-縦向きでは、横幅に応じてスロットとパレットが縦に自然に積まれるレイアウトにする。
+右側にコマンドパネル一覧を表示する。
 
-### 6.2 ヘッダー
+初期状態では全コマンド非表示なので、右側には `未解放` と表示する。
 
-- 画面上部にタイトル「コマンドボード」を表示する。
-- タイトルは参考画像のように中央配置を基本とする。
-- アプリ名「絶望ライン コマンドボード」は manifest、metadata、README などで使用する。
+GM 設定で表示が有効になったコマンドだけがパレットに表示される。
 
-### 6.3 コマンドボード
+パレット上のコマンド:
 
-- 1〜4 番の横長スロットを表示する。
-- 各スロットは左側に黒い番号ラベル、右側に白いカード状のドロップエリアを持つ。
-- 番号ラベルは黒背景、白文字とし、参考画像の矢印ラベル風にする。
-- ドロップエリアは白背景、薄い影、細い枠線を持つ。
-- 空スロットには控えめなプレースホルダーを表示してよい。
-- 配置済みスロットにはコマンドパネルの内容を表示する。
+- アイコン
+- 名前
+- 説明
+- `改` バッジ
+- 配置済みの場合は `配置中` 表示
 
-### 6.4 コマンドパレット
+同じコマンドは複数スロットに同時配置できない。配置済みコマンドはパレット上では disabled 表示になる。
 
-- 12 種類のコマンドパネル一覧を表示する。
-- パネルはカード形式で、アイコン、名前、説明を持つ。
-- 使用中のコマンドもパレット上には表示し続けてよい。
-- 既にスロットに配置済みのコマンドは、視覚的に「配置中」と分かる状態にする。
-- 同じコマンドを複数スロットへ同時配置できない仕様とする。
+## 4. GM モード
 
-## 7. コマンド定義
+### 4.1 入口
 
-コマンド定義は配列データとして管理する。後から文言やアイコン素材を差し替えやすいように、UI コンポーネント内に直接文言を書かない。
+ヘッダー右上の設定アイコンを 5 回タップすると、確認ダイアログを表示する。
 
-### 7.1 データ構造案
+確認ダイアログ:
+
+- タイトル: `GMですか？`
+- 注意文: `GM専用設定です。プレイヤーに見せない状態で操作してください。`
+- ボタン:
+  - `いいえ`
+  - `はい`
+
+`はい` を押した場合だけ GM 設定画面を開く。
+
+### 4.2 GM 設定画面
+
+GM 設定画面はモーダルとして表示する。
+
+表示内容:
+
+- タイトル: `GM設定`
+- 表示中カウント: `表示中 n / 12`
+- `戻る`
+- `すべて表示`
+- `すべて非表示`
+- `全データリセット`
+- 12 コマンド分のチェックボックス
+
+各コマンドはチェック ON でプレイヤー画面のパレットに表示、OFF で非表示にする。
+
+### 4.3 全データリセット
+
+`全データリセット` は `window.confirm` で確認した後、以下をすべて初期化する。
+
+- 配置スロット
+- 配置後入力値
+- GM の表示/非表示設定
+
+初期化後、GM 設定画面を閉じる。
+
+## 5. コマンド定義
+
+コマンド定義は [data/commands.ts](/Users/fukasedaichi/git/despairline/data/commands.ts) の配列で管理する。
+
+型:
 
 ```ts
 type Command = {
@@ -118,45 +145,70 @@ type Command = {
   baseId: "door" | "collect" | "fan" | "carpet" | "gas" | "sprinkler";
   name: string;
   description: string;
-  iconKey: string;
+  iconKey: CommandBaseId;
   variant: "normal" | "kai";
 };
 ```
 
-### 7.2 コマンド一覧
+通常版 6 種と、それを元にした `改` 版 6 種を合わせて 12 種類を持つ。
 
 | No. | id | 名前 | 説明 | variant |
 | --- | --- | --- | --- | --- |
-| 1 | `door` | ドア | 地図に○をつけた部屋のドアをすべて開ける | normal |
-| 2 | `collect` | 回収 | 指定した部屋の指定した物を取りに行く | normal |
-| 3 | `fan` | 扇風機 | 指定座標のそよかぜ扇風機をONにする | normal |
-| 4 | `carpet` | カーペット | 指定座標のでんげきカーペットをONにする | normal |
-| 5 | `gas` | ガス | すいみんガス噴出装置をONにする | normal |
-| 6 | `sprinkler` | スプリンクラー | 指定座標のべたべたスプリンクラーをONにする | normal |
-| 7 | `door-kai` | ドア 改 | 地図に○をつけた部屋のドアをすべて開ける | kai |
-| 8 | `collect-kai` | 回収 改 | 指定した部屋の指定した物を取りに行く | kai |
-| 9 | `fan-kai` | 扇風機 改 | 指定座標のそよかぜ扇風機をONにする | kai |
-| 10 | `carpet-kai` | カーペット 改 | 指定座標のでんげきカーペットをONにする | kai |
-| 11 | `gas-kai` | ガス 改 | すいみんガス噴出装置をONにする | kai |
-| 12 | `sprinkler-kai` | スプリンクラー 改 | 指定座標のべたべたスプリンクラーをONにする | kai |
+| 1 | `door` | どこからでもドア | 地図に○をつけた部屋のドアをすべて開ける | normal |
+| 2 | `collect` | ニャンボット | 指定した部屋の指定した物を取りに行く | normal |
+| 3 | `fan` | そよ風扇風機 | 指定座標のそよ風扇風機をONにする | normal |
+| 4 | `carpet` | でんげきカーペット | 指定座標のでんげきカーペットをONにする | normal |
+| 5 | `gas` | すいみんガス噴射装置 | すいみんガス噴射装置をONにする | normal |
+| 6 | `sprinkler` | べたべたスプリンクラー | 指定座標のべたべたスプリンクラーをONにする | normal |
+| 7 | `door-kai` | どこからでもドア | 地図に○をつけた部屋のドアをすべて開ける | kai |
+| 8 | `collect-kai` | ニャンボット | 指定した部屋の指定した物を取りに行く | kai |
+| 9 | `fan-kai` | そよ風扇風機 | 指定座標のそよ風扇風機をONにする | kai |
+| 10 | `carpet-kai` | でんげきカーペット | 指定座標のでんげきカーペットをONにする | kai |
+| 11 | `gas-kai` | すいみんガス噴射装置 | すいみんガス噴射装置をONにする | kai |
+| 12 | `sprinkler-kai` | べたべたスプリンクラー | 指定座標のべたべたスプリンクラーをONにする | kai |
 
-「改」版は通常版と同じ説明文を持ち、カード上に赤い「改」バッジを重ねる表現を基本とする。
+`改` 版は名前には `改` を含めず、UI 側で赤い `改` バッジとして表示する。
 
-## 8. 状態管理
+## 6. 配置後カード
 
-### 8.1 スロット状態
+スロットに配置されたコマンドは、パレットカードではなく `PlacedCommandCard` として表示する。
 
-スロット状態は React state で管理する。
+配置後カードは参考画像に近い命令文形式で、左にアイコン、右に白い丸みのある命令文エリアを持つ。
+
+`改` バッジはアイコンの下に表示する。
+
+### 6.1 入力欄
+
+配置後、一部のコマンドだけ入力欄を持つ。
+
+| baseId | コマンド | 入力欄 |
+| --- | --- | --- |
+| `door` | どこからでもドア | なし |
+| `collect` | ニャンボット | `room`: 部屋名、`item`: 物の名前 |
+| `fan` | そよ風扇風機 | `x`: 座標アルファベット、`y`: 座標数字 |
+| `carpet` | でんげきカーペット | `x`: 座標アルファベット、`y`: 座標数字 |
+| `gas` | すいみんガス噴射装置 | なし |
+| `sprinkler` | べたべたスプリンクラー | `x`: 座標アルファベット、`y`: 座標数字 |
+
+座標アルファベットは入力時に大文字化する。座標数字は `inputMode="numeric"` を指定する。
+
+入力欄の `pointerdown` は DnD と競合しないよう `stopPropagation()` する。
+
+## 7. 状態管理
+
+状態は `CommandBoard` が保持する。
+
+### 7.1 スロット状態
 
 ```ts
-type SlotId = "slot-1" | "slot-2" | "slot-3" | "slot-4";
-
+export const SLOT_IDS = ["slot-1", "slot-2", "slot-3", "slot-4"] as const;
+type SlotId = (typeof SLOT_IDS)[number];
 type BoardState = Record<SlotId, string | null>;
 ```
 
-初期状態:
+初期値:
 
-```ts
+```json
 {
   "slot-1": null,
   "slot-2": null,
@@ -165,220 +217,37 @@ type BoardState = Record<SlotId, string | null>;
 }
 ```
 
-### 8.2 永続化
-
-- `localStorage` に配置状態を保存する。
-- 保存キーは `despairline-command-board:v1` とする。
-- ページ読み込み時に保存済み状態があれば復元する。
-- 不正な command id や slot id が含まれる場合は無視し、安全な初期状態へ補正する。
-
-### 8.3 最大配置数
-
-- スロットは 4 つのみなので、最大配置数は 4。
-- 同じコマンドは複数スロットに配置できない。
-- パレットから未使用コマンドを空スロットへドロップできる。
-- パレットから未使用コマンドを配置済みスロットへドロップした場合は、スロット内のコマンドを置き換える。
-- 配置済みコマンドを別スロットへ移動できる。
-- 配置済みコマンドをパレットまたは解除エリアへドロップするとスロットから外せる。
-
-## 9. ドラッグ＆ドロップ仕様
-
-### 9.1 ドラッグ元
-
-- コマンドパレット上の CommandPanel
-- スロット上に配置済みの CommandPanel
-
-### 9.2 ドロップ先
-
-- 4 つの CommandSlot
-- 解除用ドロップエリア
-
-解除用ドロップエリアは初期実装ではパレット領域全体、または明示的な「外す」エリアとして設ける。
-
-### 9.3 挙動
-
-- パレットから空スロットへドロップ: そのスロットに配置する。
-- パレットから配置済みスロットへドロップ: 既存コマンドを外し、新しいコマンドを配置する。
-- 配置済みスロットから空スロットへドロップ: 元スロットを空にし、移動先へ配置する。
-- 配置済みスロットから配置済みスロットへドロップ: 2 つのコマンドを入れ替える。
-- 配置済みスロットから解除エリアへドロップ: 元スロットを空にする。
-- ドロップ不可の場所で離した場合: 元の状態に戻す。
-
-### 9.4 タッチ操作の考慮
-
-- ドラッグ可能要素には `touch-action: none` または適切な `touch-action` を指定する。
-- スクロール領域とドラッグ領域が競合しないようにする。
-- ドラッグ中は対象パネルの見た目を少し拡大、半透明、影付きにする。
-- ドロップ可能なスロットはハイライトする。
-
-## 10. コンポーネント設計
-
-### 10.1 CommandBoard
-
-責務:
-
-- スロット状態を保持する。
-- DnD コンテキストを提供する。
-- localStorage への保存と復元を行う。
-- CommandSlot と CommandPalette を配置する。
-
-主な props:
+### 7.2 入力値
 
 ```ts
-type CommandBoardProps = {
-  commands: Command[];
-};
+type CommandInputValues = Record<string, string>;
+type BoardInputState = Record<SlotId, CommandInputValues>;
 ```
 
-### 10.2 CommandSlot
+初期値:
 
-責務:
+```json
+{
+  "slot-1": {},
+  "slot-2": {},
+  "slot-3": {},
+  "slot-4": {}
+}
+```
 
-- 1 つのスロットを表示する。
-- 番号ラベルを表示する。
-- ドロップ可能領域を提供する。
-- 配置済みコマンドを表示する。
-
-主な props:
+### 7.3 GM 表示設定
 
 ```ts
-type CommandSlotProps = {
-  slotId: SlotId;
-  index: number;
-  command: Command | null;
-};
+type CommandVisibilityState = Record<string, boolean>;
 ```
 
-### 10.3 CommandPanel
+初期値は全コマンド `false`。つまりプレイヤー画面のコマンドパネルは 0 件表示で開始する。
 
-責務:
+## 8. 永続化
 
-- 1 つのコマンドカードを表示する。
-- アイコン、名前、説明、改バッジを表示する。
-- ドラッグ可能要素として振る舞う。
+永続化は [lib/storage.ts](/Users/fukasedaichi/git/despairline/lib/storage.ts) に集約する。
 
-主な props:
-
-```ts
-type CommandPanelProps = {
-  command: Command;
-  placement?: "palette" | "slot";
-  disabled?: boolean;
-  isDragging?: boolean;
-};
-```
-
-### 10.4 CommandPalette
-
-責務:
-
-- 12 種類のコマンド一覧を表示する。
-- 配置済みコマンドの状態を表示する。
-- 解除用ドロップエリアを提供する場合はここに含める。
-
-主な props:
-
-```ts
-type CommandPaletteProps = {
-  commands: Command[];
-  placedCommandIds: string[];
-};
-```
-
-## 11. ディレクトリ構成案
-
-実装時の最小構成案:
-
-```txt
-/
-  app/
-    layout.tsx
-    page.tsx
-    globals.css
-  components/
-    CommandBoard.tsx
-    CommandSlot.tsx
-    CommandPanel.tsx
-    CommandPalette.tsx
-  data/
-    commands.ts
-  lib/
-    storage.ts
-  public/
-    manifest.webmanifest
-    icons/
-      icon-192.png
-      icon-512.png
-      apple-touch-icon.png
-  docs/
-    command-board-spec.md
-  next.config.ts
-  package.json
-  postcss.config.mjs
-  tailwind.config.ts
-  tsconfig.json
-  README.md
-```
-
-## 12. UI スタイル方針
-
-### 12.1 色
-
-- 背景: グレー基調
-- ボード: 薄いグレー、または subtle な市松模様風背景
-- スロット番号: 黒背景、白文字
-- ドロップエリア: 白背景、グレー枠、影
-- コマンドパネル: 白背景、黒枠、モノクロアイコン
-- 「改」バッジ: 赤文字、白縁取り風
-
-### 12.2 タイポグラフィ
-
-- 日本語が読みやすいフォントを優先する。
-- 見出しは太め、本文は可読性重視。
-- 参考画像の雰囲気に合わせ、タイトルと番号はやや装飾的にしてよい。
-- ただし初期実装では Web セーフフォントまたはシステムフォントを基本とする。
-
-### 12.3 アイコン
-
-- 初期実装では CSS、簡易 SVG、またはテキストベースのプレースホルダーでよい。
-- 後から画像素材へ差し替えられるように `iconKey` で参照する。
-- アイコンはコマンドごとに以下の意味を持つ。
-  - ドア: ドア
-  - 回収: 回収対象、箱、ロボット風
-  - 扇風機: 風、扇風機
-  - カーペット: 電撃
-  - ガス: 黒いガス顔
-  - スプリンクラー: 水滴、噴射
-
-## 13. レスポンシブ仕様
-
-### 13.1 iPad 横向き
-
-- 横幅を広く使い、ボードの 4 スロットを大きく表示する。
-- パレットは下部に 2 行 x 6 列、または横スクロールしないグリッドを目指す。
-- ドロップエリアの高さは指で扱いやすいサイズを確保する。
-
-### 13.2 iPad 縦向き
-
-- ボードは横幅いっぱいに縮小する。
-- 番号ラベルとドロップエリアの比率を維持する。
-- パレットは 2〜3 列程度のグリッドに折り返す。
-- テキストがはみ出す場合は、説明文を 2〜3 行で省略してよい。
-
-### 13.3 最小タッチサイズ
-
-- 主要な操作対象は 44px 以上のタッチ領域を持つ。
-- ドラッグ対象のカードは十分な余白を持たせる。
-
-## 14. アクセシビリティ
-
-- ドラッグ＆ドロップだけでなく、将来的にタップ操作で選択・配置できる余地を残す。
-- 初期実装では最低限、以下を満たす。
-  - コマンドカードに分かりやすいラベルを付与する。
-  - スロットに「1番スロット」などのラベルを付与する。
-  - 色だけに依存せず、配置済み状態が分かる表示にする。
-
-## 15. ローカルストレージ仕様
+### 8.1 盤面データ
 
 保存キー:
 
@@ -390,146 +259,304 @@ despairline-command-board:v1
 
 ```json
 {
-  "slot-1": "door",
-  "slot-2": null,
-  "slot-3": "fan-kai",
-  "slot-4": null
+  "slots": {
+    "slot-1": "collect",
+    "slot-2": null,
+    "slot-3": "fan-kai",
+    "slot-4": null
+  },
+  "inputs": {
+    "slot-1": {
+      "room": "101",
+      "item": "鍵"
+    },
+    "slot-2": {},
+    "slot-3": {
+      "x": "A",
+      "y": "2"
+    },
+    "slot-4": {}
+  }
 }
 ```
 
-バリデーション:
+`normalizeBoardState` は以下を補正する。
 
-- 4 つの slot id 以外は破棄する。
-- 存在しない command id は `null` にする。
-- 重複 command id がある場合は、先に現れたスロットを優先し、それ以外を `null` にする。
+- 不正な slot id は無視する。
+- 存在しない command id は無視する。
+- 重複 command id は先に現れたスロットだけを有効にする。
+- 旧形式の `Record<SlotId, string | null>` も読み取れる。
 
-## 16. PWA メタデータ案
+`normalizeBoardInputs` は文字列値だけを復元する。
 
-manifest の主要項目:
+### 8.2 GM 表示設定
+
+保存キー:
+
+```txt
+despairline-command-board:gm:v1
+```
+
+保存値:
 
 ```json
 {
-  "name": "絶望ライン コマンドボード",
-  "short_name": "コマンドボード",
-  "description": "謎解きゲーム用のコマンドボード",
-  "start_url": ".",
-  "display": "standalone",
-  "orientation": "any",
-  "theme_color": "#111111",
-  "background_color": "#e5e5e5",
-  "icons": [
-    {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
-  ]
+  "door": true,
+  "collect": false,
+  "fan": false
 }
 ```
 
-GitHub Pages のサブパス配信では `start_url` や icon path の扱いに注意する。
+未定義の command id は `false` として扱う。
 
-## 17. 実装フェーズ案
+### 8.3 リセット
 
-### Phase 1: 最小動作構成
+`clearStoredBoardData()` は以下の 2 キーを削除する。
 
-- Next.js App Router、TypeScript、Tailwind CSS の初期構成を作る。
-- `output: "export"` を設定する。
-- 4 スロットのコマンドボードを表示する。
-- 12 種類のコマンドパネルを表示する。
-- `@dnd-kit/core` でドラッグ＆ドロップできるようにする。
-- 配置、移動、入れ替え、解除を実装する。
-- localStorage で保存・復元する。
-- manifest とアイコン設定を追加する。
-- README に GitHub Pages デプロイ手順を書く。
+- `despairline-command-board:v1`
+- `despairline-command-board:gm:v1`
 
-### Phase 2: 見た目調整
+## 9. ドラッグ＆ドロップ
 
-- 参考画像に近い白黒・グレー基調へ調整する。
-- 番号ラベルを矢印型にする。
-- 「改」バッジを赤文字で重ねる。
-- パネルのアイコン表現を改善する。
-- iPad 横向き・縦向きで表示崩れを確認する。
+DnD は `@dnd-kit/core` を使用する。
 
-### Phase 3: 操作性改善
+`DndContext`:
 
-- タップで選択してスロットへ配置する代替操作を追加する。
-- リセットボタンを追加する。
-- 配置完了状態の視覚表現を強化する。
-- 必要に応じて Service Worker を追加する。
+- `id`: `command-board-dnd`
+- collision detection: `pointerWithin` を優先し、なければ `closestCenter`
+- mouse sensor: `distance: 6`
+- touch sensor: `delay: 80`, `tolerance: 8`
 
-## 18. 受け入れ条件
+### 9.1 ドラッグ元
 
-初期実装完了時に以下を満たすこと。
+- パレット上の `DraggableCommandPanel`
+- スロット内の配置済みカード
 
-- iPad Safari でアプリを開ける。
-- 画面上部に「コマンドボード」と表示される。
-- 1〜4 番のスロットが表示される。
-- 各スロットの左に黒い番号ラベル、右に白いドロップエリアが表示される。
-- 12 種類のコマンドパネルが表示される。
-- パネルにはアイコン、名前、説明が表示される。
-- 「改」版 6 種には「改」バッジが表示される。
-- パネルをスロットへドラッグ＆ドロップできる。
-- 配置済みパネルを別スロットへ移動できる。
-- 配置済みパネルをスロットから外せる。
+ドラッグデータ:
+
+```ts
+type DragSourceData = {
+  type: "palette" | "slot";
+  commandId: string;
+  fromSlotId?: SlotId;
+};
+```
+
+### 9.2 ドロップ先
+
+- `slot-1` 〜 `slot-4`
+- `remove-zone`
+
+`remove-zone` は右パレット上部の `外す` エリアである。
+
+### 9.3 挙動
+
+- パレットから空スロットへドロップ: 配置する。
+- パレットから配置済みスロットへドロップ: 対象スロットを置き換え、入力値を空にする。
+- すでに別スロットにある同じコマンドをパレットからドロップ: 既存スロットを空にして移動先に配置する。
+- スロットから空スロットへドロップ: コマンドと入力値を移動する。
+- スロットから配置済みスロットへドロップ: コマンドと入力値を入れ替える。
+- スロットから `remove-zone` へドロップ: 元スロットを空にし、入力値も空にする。
+- ドロップ不可エリアで離した場合: 変更しない。
+
+### 9.4 タッチ操作
+
+- スロット内ドラッグ要素: `touch-action: none`
+- パレット内ドラッグ要素: `touch-action: pan-y`
+- 右パレットは縦スクロールとドラッグの両立を優先する。
+- 入力欄は DnD の pointer event と競合しないようにする。
+
+## 10. コンポーネント構成
+
+### 10.1 `CommandBoard`
+
+ファイル: [components/CommandBoard.tsx](/Users/fukasedaichi/git/despairline/components/CommandBoard.tsx)
+
+責務:
+
+- DnD context の提供
+- スロット状態、入力値、GM 表示設定の保持
+- localStorage への保存と復元
+- ドラッグ開始/終了処理
+- GM 確認ダイアログと GM 設定モーダルの制御
+- レイアウト全体の構成
+
+### 10.2 `CommandSlot`
+
+ファイル: [components/CommandSlot.tsx](/Users/fukasedaichi/git/despairline/components/CommandSlot.tsx)
+
+責務:
+
+- 1 スロット分の番号ラベルとドロップ領域を表示
+- 配置済みカードのドラッグ元を提供
+- `PlacedCommandCard` へ入力値変更ハンドラを渡す
+
+### 10.3 `PlacedCommandCard`
+
+ファイル: [components/PlacedCommandCard.tsx](/Users/fukasedaichi/git/despairline/components/PlacedCommandCard.tsx)
+
+責務:
+
+- 配置後専用の命令文カードを表示
+- 入力欄が必要なコマンドだけ入力 UI を表示
+- `改` バッジをアイコン下に表示
+
+### 10.4 `CommandPalette`
+
+ファイル: [components/CommandPalette.tsx](/Users/fukasedaichi/git/despairline/components/CommandPalette.tsx)
+
+責務:
+
+- GM により表示許可されたコマンド一覧を表示
+- コマンド未解放時に `未解放` を表示
+- `remove-zone` を提供
+- 配置済みコマンドを disabled 表示にする
+
+### 10.5 `CommandPanel`
+
+ファイル: [components/CommandPanel.tsx](/Users/fukasedaichi/git/despairline/components/CommandPanel.tsx)
+
+責務:
+
+- パレット用コマンドカードを表示
+- DnD の draggable を提供
+- DragOverlay 用カード表示にも使う
+
+### 10.6 `CommandIcon`
+
+ファイル: [components/CommandIcon.tsx](/Users/fukasedaichi/git/despairline/components/CommandIcon.tsx)
+
+責務:
+
+- 6 種類のドット絵風 SVG アイコンを表示
+- `size`: `sm`、`md`、`lg`
+
+### 10.7 `GMConfirmDialog`
+
+ファイル: [components/GMConfirmDialog.tsx](/Users/fukasedaichi/git/despairline/components/GMConfirmDialog.tsx)
+
+責務:
+
+- GM モードへ入る前の確認 UI
+
+### 10.8 `GMSettingsModal`
+
+ファイル: [components/GMSettingsModal.tsx](/Users/fukasedaichi/git/despairline/components/GMSettingsModal.tsx)
+
+責務:
+
+- コマンド表示/非表示設定
+- 表示中カウント
+- すべて表示/非表示
+- 全データリセット
+
+## 11. ディレクトリ構成
+
+```txt
+/
+  app/
+    globals.css
+    layout.tsx
+    page.tsx
+  components/
+    CommandBoard.tsx
+    CommandIcon.tsx
+    CommandPalette.tsx
+    CommandPanel.tsx
+    CommandSlot.tsx
+    GMConfirmDialog.tsx
+    GMSettingsModal.tsx
+    PlacedCommandCard.tsx
+  data/
+    commands.ts
+  docs/
+    command-board-spec.md
+  lib/
+    storage.ts
+  public/
+    favicon.svg
+    manifest.webmanifest
+    icons/
+      apple-touch-icon.png
+      apple-touch-icon.svg
+      icon-192.png
+      icon-512.png
+      icon.svg
+      maskable-icon.svg
+  types/
+    command.ts
+  next.config.ts
+  package.json
+  postcss.config.mjs
+  README.md
+  tsconfig.json
+```
+
+## 12. PWA 風設定
+
+manifest:
+
+- `name`: `絶望ライン コマンドボード`
+- `short_name`: `コマンドボード`
+- `start_url`: `.`
+- `scope`: `.`
+- `display`: `standalone`
+- `orientation`: `any`
+- `theme_color`: `#111111`
+- `background_color`: `#dedede`
+
+アイコン:
+
+- `public/icons/icon-192.png`
+- `public/icons/icon-512.png`
+- `public/icons/icon.svg`
+- `public/icons/maskable-icon.svg`
+- `public/icons/apple-touch-icon.png`
+
+Service Worker は現時点では実装していない。
+
+## 13. GitHub Pages
+
+静的ビルド:
+
+```bash
+npm run build
+```
+
+GitHub Pages project site などサブパス配信の場合:
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/despairline npm run build
+```
+
+成果物は `out/` に出力される。
+
+## 14. 受け入れ条件
+
+現行実装の受け入れ条件:
+
+- 画面全体がスクロールしない。
+- 右側のコマンドパネルエリアだけがスクロールする。
+- 初期状態ではコマンドパネルが 0 件で、`未解放` が表示される。
+- 設定アイコン 5 回タップで `GMですか？` 確認が表示される。
+- `はい` で GM 設定画面が開く。
+- GM 設定で各コマンドの表示/非表示を切り替えられる。
+- GM 設定に `すべて表示`、`すべて非表示`、`全データリセット` がある。
+- 表示許可されたコマンドだけがパレットに表示される。
+- パレットから 1〜4 番スロットへドラッグ＆ドロップできる。
+- 配置済みコマンドを別スロットへ移動、入れ替えできる。
+- 配置済みコマンドを `外す` へドロップして解除できる。
 - 同じコマンドが複数スロットに同時配置されない。
-- 最大 4 つまで配置できる。
-- 再読み込み後も配置状態が復元される。
-- `next build` により静的エクスポートできる。
-- GitHub Pages へのデプロイ手順が README に記載されている。
+- `どこからでもドア` は配置後入力欄を持たない。
+- `ニャンボット` は `部屋名` と `物の名前` を入力できる。
+- `そよ風扇風機`、`でんげきカーペット`、`べたべたスプリンクラー` は座標を入力できる。
+- 盤面、入力値、GM 表示設定が localStorage に保存される。
+- `npm run build` が成功し、静的エクスポートできる。
 
-## 19. 実装時の注意
+## 15. 今後の拡張候補
 
-- ユーザーは iPad Safari で操作するため、マウス前提の hover UI に依存しない。
-- ドラッグ操作中のスクロール暴発に注意する。
-- 文言は `data/commands.ts` に集約する。
-- コンポーネントは `CommandBoard`、`CommandSlot`、`CommandPanel`、`CommandPalette` に分割する。
-- 画像素材は後から差し替えられるように、アイコン参照を UI ロジックから分離する。
-- GitHub Pages のサブディレクトリ配信でも assets が壊れないようにする。
-
-## 20. 仕様変更メモ
-
-2026-05-05 時点の実装仕様として、以下を反映する。
-
-- 画面全体のスクロールは発生させない。
-- 画面は左に配置スロット、右にコマンドパネルを置く 2 カラム構成とする。
-- スクロール可能なのは右側のコマンドパネル一覧エリアのみとする。
-- 「改」の赤文字は、カード名の横ではなくアイコンの下に配置する。
-- コマンド名は以下に更新する。
-  - どこからでもドア
-  - ニャンボット
-  - そよ風扇風機
-  - でんげきカーペット
-  - すいみんガス噴射装置
-  - べたべたスプリンクラー
-- 配置後のスロット内表示は、参考画像のような命令文カードに切り替える。
-- 配置後、以下のコマンドは入力欄を持つ。
-  - どこからでもドア: ○をつける部屋
-  - ニャンボット: 部屋名、物の名前
-  - そよ風扇風機: 座標アルファベット、座標数字
-  - でんげきカーペット: 座標アルファベット、座標数字
-  - べたべたスプリンクラー: 座標アルファベット、座標数字
-- 入力値は配置状態とともに localStorage に保存する。
-
-## 21. GMモード仕様
-
-2026-05-05 時点の追加仕様として、GMモードを用意する。
-
-- コマンドパネルは初期状態では 0 件表示とする。
-- GMが進行状況に応じて、コマンド単位で表示/非表示を切り替える。
-- 通常画面右上に設定アイコンを置く。
-- 設定アイコンを 5 回タップすると「GMですか？」の確認画面を表示する。
-- 確認画面で「はい」を選んだ場合のみ GM設定画面を開く。
-- GM設定画面では以下を操作できる。
-  - 各コマンドの表示/非表示
-  - すべて表示
-  - すべて非表示
-  - 全データリセット
-- 全データリセットは、盤面、入力内容、コマンド表示設定をすべて初期化する。
-- コマンド表示設定は localStorage に保存する。
-- どこからでもドアは、配置後に入力欄を表示しない。
+- GM 設定へ入る操作のタイムアウト制御
+- GM 設定のエクスポート/インポート
+- Service Worker による完全オフライン対応
+- タップ選択方式による DnD 代替操作
+- 実画像素材へのアイコン差し替え
