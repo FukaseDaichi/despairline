@@ -1,5 +1,10 @@
+"use client";
+
+import { useDroppable } from "@dnd-kit/core";
 import { DraggableCommandPanel } from "@/components/CommandPanel";
 import type { Command } from "@/types/command";
+
+export const REMOVE_ZONE_ID = "remove-zone";
 
 type CommandPaletteProps = {
   commands: Command[];
@@ -8,9 +13,18 @@ type CommandPaletteProps = {
 
 export function CommandPalette({ commands, placedCommandIds }: CommandPaletteProps) {
   const placed = new Set(placedCommandIds);
+  const { setNodeRef } = useDroppable({
+    id: REMOVE_ZONE_ID,
+    data: {
+      type: "remove"
+    }
+  });
 
   return (
-    <section className="flex h-full min-h-0 flex-col rounded-md border-2 border-neutral-700 bg-neutral-200/80 p-3 shadow-[inset_0_0_28px_rgb(255_255_255_/_0.45)] lg:p-4">
+    <section
+      ref={setNodeRef}
+      className="flex h-full min-h-0 flex-col rounded-md border-2 border-neutral-700 bg-neutral-200/80 p-3 shadow-[inset_0_0_28px_rgb(255_255_255_/_0.45)] lg:p-4"
+    >
       <div className="mb-3 flex shrink-0 items-center">
         <h2 className="command-font text-xl font-bold lg:text-3xl">コマンドパネル</h2>
       </div>

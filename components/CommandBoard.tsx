@@ -15,7 +15,7 @@ import {
 } from "@dnd-kit/core";
 import { useEffect, useMemo, useState } from "react";
 import { CommandPanel, type DragSourceData } from "@/components/CommandPanel";
-import { CommandPalette } from "@/components/CommandPalette";
+import { CommandPalette, REMOVE_ZONE_ID } from "@/components/CommandPalette";
 import { CommandSlot } from "@/components/CommandSlot";
 import { GMConfirmDialog } from "@/components/GMConfirmDialog";
 import { GMSettingsModal } from "@/components/GMSettingsModal";
@@ -138,6 +138,20 @@ export function CommandBoard({ commands }: CommandBoardProps) {
     setActiveCommandId(null);
 
     if (!isDragSourceData(data) || !commandById.has(data.commandId)) {
+      return;
+    }
+
+    if (overId === REMOVE_ZONE_ID) {
+      if (data.type === "slot" && data.fromSlotId) {
+        setBoardState((current) => ({
+          ...current,
+          [data.fromSlotId as SlotId]: null
+        }));
+        setBoardInputs((current) => ({
+          ...current,
+          [data.fromSlotId as SlotId]: {}
+        }));
+      }
       return;
     }
 
