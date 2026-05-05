@@ -95,8 +95,7 @@ export function CommandBoard({ commands }: CommandBoardProps) {
     }),
     useSensor(TouchSensor, {
       activationConstraint: {
-        delay: 80,
-        tolerance: 8
+        distance: 4
       }
     })
   );
