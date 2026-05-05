@@ -17,11 +17,17 @@ import { useEffect, useMemo, useState } from "react";
 import { CommandPanel, type DragSourceData } from "@/components/CommandPanel";
 import { CommandPalette, REMOVE_ZONE_ID } from "@/components/CommandPalette";
 import { CommandSlot } from "@/components/CommandSlot";
+import { GMConfirmDialog } from "@/components/GMConfirmDialog";
+import { GMSettingsModal } from "@/components/GMSettingsModal";
 import {
+  clearStoredBoardData,
+  createDefaultCommandVisibility,
   createEmptyBoardInputs,
   createEmptyBoardState,
   loadBoardData,
-  saveBoardData
+  loadCommandVisibility,
+  saveBoardData,
+  saveCommandVisibility
 } from "@/lib/storage";
 import {
   isSlotId,
@@ -29,6 +35,7 @@ import {
   type BoardInputState,
   type BoardState,
   type Command,
+  type CommandVisibilityState,
   type SlotId
 } from "@/types/command";
 
@@ -72,8 +79,14 @@ export function CommandBoard({ commands }: CommandBoardProps) {
   );
   const [boardState, setBoardState] = useState<BoardState>(() => createEmptyBoardState());
   const [boardInputs, setBoardInputs] = useState<BoardInputState>(() => createEmptyBoardInputs());
+  const [commandVisibility, setCommandVisibility] = useState<CommandVisibilityState>(() =>
+    createDefaultCommandVisibility(commands)
+  );
   const [isRestored, setIsRestored] = useState(false);
   const [activeCommandId, setActiveCommandId] = useState<string | null>(null);
+  const [, setSettingsTapCount] = useState(0);
+  const [isGmPromptOpen, setIsGmPromptOpen] = useState(false);
+  const [isGmSettingsOpen, setIsGmSettingsOpen] = useState(false);
   const sensors = useSensors(
     useSensor(MouseSensor, {
       activationConstraint: {
@@ -93,20 +106,23 @@ export function CommandBoard({ commands }: CommandBoardProps) {
 
     setBoardState(savedData.slots);
     setBoardInputs(savedData.inputs);
+    setCommandVisibility(loadCommandVisibility(commands));
     setIsRestored(true);
   }, [commands]);
 
   useEffect(() => {
     if (isRestored) {
       saveBoardData(boardState, boardInputs);
+      saveCommandVisibility(commandVisibility);
     }
-  }, [boardInputs, boardState, isRestored]);
+  }, [boardInputs, boardState, commandVisibility, isRestored]);
 
   const placedCommandIds = SLOT_IDS.flatMap((slotId) => {
     const commandId = boardState[slotId];
     return commandId ? [commandId] : [];
   });
   const activeCommand = activeCommandId ? commandById.get(activeCommandId) : null;
+  const visibleCommands = commands.filter((command) => commandVisibility[command.id] === true);
 
   function handleDragStart(event: DragStartEvent) {
     const data = event.active.data.current;
@@ -193,6 +209,55 @@ export function CommandBoard({ commands }: CommandBoardProps) {
     setBoardInputs(createEmptyBoardInputs());
   }
 
+  function handleSettingsTap() {
+    setSettingsTapCount((current) => {
+      const next = current + 1;
+
+      if (next >= 5) {
+        setIsGmPromptOpen(true);
+        return 0;
+      }
+
+      return next;
+    });
+  }
+
+  function handleOpenGmSettings() {
+    setIsGmPromptOpen(false);
+    setIsGmSettingsOpen(true);
+  }
+
+  function handleToggleCommand(commandId: string, visible: boolean) {
+    setCommandVisibility((current) => ({
+      ...current,
+      [commandId]: visible
+    }));
+  }
+
+  function handleShowAllCommands() {
+    setCommandVisibility(Object.fromEntries(commands.map((command) => [command.id, true])));
+  }
+
+  function handleHideAllCommands() {
+    setCommandVisibility(createDefaultCommandVisibility(commands));
+  }
+
+  function handleEmergencyReset() {
+    const shouldReset = window.confirm(
+      "盤面、入力内容、コマンド表示設定をすべてリセットします。実行しますか？"
+    );
+
+    if (!shouldReset) {
+      return;
+    }
+
+    clearStoredBoardData();
+    setBoardState(createEmptyBoardState());
+    setBoardInputs(createEmptyBoardInputs());
+    setCommandVisibility(createDefaultCommandVisibility(commands));
+    setIsGmSettingsOpen(false);
+  }
+
   function handleSlotInputChange(slotId: SlotId, fieldId: string, value: string) {
     setBoardInputs((current) => ({
       ...current,
@@ -213,11 +278,19 @@ export function CommandBoard({ commands }: CommandBoardProps) {
       onDragCancel={() => setActiveCommandId(null)}
     >
       <main className="h-[100dvh] overflow-hidden board-checker p-3 sm:p-4">
-        <header className="mb-3 flex h-[4.75rem] shrink-0 items-center justify-center border-y border-white/55 bg-white/72 text-center shadow-[0_8px_30px_rgb(255_255_255_/_0.28)] lg:h-24">
+        <header className="relative mb-3 flex h-[4.75rem] shrink-0 items-center justify-center border-y border-white/55 bg-white/72 text-center shadow-[0_8px_30px_rgb(255_255_255_/_0.28)] lg:h-24">
           <div>
             <p className="text-[0.65rem] font-bold text-neutral-500 sm:text-xs">絶望ライン</p>
             <h1 className="command-font text-3xl font-black sm:text-4xl lg:text-6xl">コマンドボード</h1>
           </div>
+          <button
+            type="button"
+            aria-label="設定"
+            onClick={handleSettingsTap}
+            className="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full border-2 border-black bg-white/85 text-black shadow-[2px_3px_0_rgb(0_0_0_/_0.18)] active:translate-y-[calc(-50%+1px)] lg:right-5 lg:size-12"
+          >
+            <SettingsIcon />
+          </button>
         </header>
 
         <div className="grid h-[calc(100dvh-6.5rem)] min-h-0 grid-cols-[minmax(0,1fr)_14rem] gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] lg:h-[calc(100dvh-8rem)] lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
@@ -248,13 +321,47 @@ export function CommandBoard({ commands }: CommandBoardProps) {
             </div>
           </section>
 
-          <CommandPalette commands={commands} placedCommandIds={placedCommandIds} />
+          <CommandPalette commands={visibleCommands} placedCommandIds={placedCommandIds} />
         </div>
       </main>
 
       <DragOverlay dropAnimation={null}>
         {activeCommand ? <CommandPanel command={activeCommand} isOverlay /> : null}
       </DragOverlay>
+
+      {isGmPromptOpen ? (
+        <GMConfirmDialog
+          onCancel={() => setIsGmPromptOpen(false)}
+          onConfirm={handleOpenGmSettings}
+        />
+      ) : null}
+
+      {isGmSettingsOpen ? (
+        <GMSettingsModal
+          commands={commands}
+          visibility={commandVisibility}
+          onClose={() => setIsGmSettingsOpen(false)}
+          onHideAll={handleHideAllCommands}
+          onResetAll={handleEmergencyReset}
+          onShowAll={handleShowAllCommands}
+          onToggleCommand={handleToggleCommand}
+        />
+      ) : null}
     </DndContext>
+  );
+}
+
+function SettingsIcon() {
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true" className="size-7" fill="none">
+      <path
+        d="M20 5h8l2 6 6-2 5 7-4 5 4 5-5 7-6-2-2 6h-8l-2-6-6 2-5-7 4-5-4-5 5-7 6 2 2-6Z"
+        fill="white"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="4"
+      />
+      <circle cx="24" cy="24" r="7" fill="currentColor" />
+    </svg>
   );
 }

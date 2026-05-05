@@ -32,6 +32,8 @@ export type BoardData = {
   inputs: BoardInputState;
 };
 
+export type CommandVisibilityState = Record<string, boolean>;
+
 export function isSlotId(value: unknown): value is SlotId {
   return typeof value === "string" && SLOT_IDS.includes(value as SlotId);
 }

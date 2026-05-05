@@ -45,16 +45,8 @@ function CommandSentence({ command, values, onInputChange }: PlacedCommandCardPr
   switch (command.baseId) {
     case "door":
       return (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0">
-          <span>地図に</span>
-          <InlineInput
-            id="mark"
-            label="○をつける部屋"
-            value={values.mark ?? ""}
-            className="w-[clamp(7rem,20vw,20rem)]"
-            onInputChange={onInputChange}
-          />
-          <span>のドアをすべて開ける</span>
+        <div className="min-w-0 text-center text-[clamp(0.82rem,1.55vw,2rem)]">
+          地図に○をつけた部屋のドアをすべて開ける
         </div>
       );
     case "collect":

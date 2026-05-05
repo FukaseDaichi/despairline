@@ -35,16 +35,22 @@ export function CommandPalette({ commands, placedCommandIds }: CommandPalettePro
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
-        <div className="grid grid-cols-1 gap-3 pb-1">
-        {commands.map((command) => (
-          <DraggableCommandPanel
-            key={command.id}
-            command={command}
-            placement="palette"
-            disabled={placed.has(command.id)}
-          />
-        ))}
-        </div>
+        {commands.length > 0 ? (
+          <div className="grid grid-cols-1 gap-3 pb-1">
+            {commands.map((command) => (
+              <DraggableCommandPanel
+                key={command.id}
+                command={command}
+                placement="palette"
+                disabled={placed.has(command.id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="grid h-full min-h-40 place-items-center rounded-md border-2 border-dashed border-neutral-400 bg-white/55">
+            <p className="command-font text-2xl font-bold text-neutral-500">未解放</p>
+          </div>
+        )}
       </div>
     </section>
   );

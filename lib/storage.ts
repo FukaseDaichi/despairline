@@ -3,10 +3,12 @@ import {
   type BoardData,
   type BoardInputState,
   type BoardState,
-  type Command
+  type Command,
+  type CommandVisibilityState
 } from "@/types/command";
 
 export const STORAGE_KEY = "despairline-command-board:v1";
+export const GM_STORAGE_KEY = "despairline-command-board:gm:v1";
 
 export function createEmptyBoardState(): BoardState {
   return {
@@ -145,4 +147,62 @@ export function saveBoardData(slots: BoardState, inputs: BoardInputState): void 
       inputs
     })
   );
+}
+
+export function createDefaultCommandVisibility(commands: Command[]): CommandVisibilityState {
+  return Object.fromEntries(commands.map((command) => [command.id, false]));
+}
+
+export function normalizeCommandVisibility(
+  value: unknown,
+  commands: Command[]
+): CommandVisibilityState {
+  const next = createDefaultCommandVisibility(commands);
+
+  if (!value || typeof value !== "object") {
+    return next;
+  }
+
+  const source = value as Partial<Record<string, unknown>>;
+
+  for (const command of commands) {
+    next[command.id] = source[command.id] === true;
+  }
+
+  return next;
+}
+
+export function loadCommandVisibility(commands: Command[]): CommandVisibilityState {
+  if (typeof window === "undefined") {
+    return createDefaultCommandVisibility(commands);
+  }
+
+  try {
+    const rawValue = window.localStorage.getItem(GM_STORAGE_KEY);
+
+    if (!rawValue) {
+      return createDefaultCommandVisibility(commands);
+    }
+
+    return normalizeCommandVisibility(JSON.parse(rawValue), commands);
+  } catch {
+    return createDefaultCommandVisibility(commands);
+  }
+}
+
+export function saveCommandVisibility(visibility: CommandVisibilityState): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.setItem(GM_STORAGE_KEY, JSON.stringify(visibility));
+}
+
+export function clearStoredBoardData(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  window.localStorage.removeItem(STORAGE_KEY);
+  window.localStorage.removeItem(GM_STORAGE_KEY);
 }
