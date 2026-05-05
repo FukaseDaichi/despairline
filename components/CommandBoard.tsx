@@ -276,7 +276,7 @@ export function CommandBoard({ commands }: CommandBoardProps) {
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveCommandId(null)}
     >
-      <main className="h-[100dvh] overflow-hidden board-checker p-3 sm:p-4">
+      <main className="flex h-[100dvh] flex-col overflow-hidden board-checker p-3 sm:p-4">
         <header className="relative mb-3 flex h-[4.75rem] shrink-0 items-center justify-center border-y border-white/55 bg-white/72 text-center shadow-[0_8px_30px_rgb(255_255_255_/_0.28)] lg:h-24">
           <div>
             <p className="text-[0.65rem] font-bold text-neutral-500 sm:text-xs">絶望ライン</p>
@@ -292,7 +292,7 @@ export function CommandBoard({ commands }: CommandBoardProps) {
           </button>
         </header>
 
-        <div className="grid h-[calc(100dvh-6.5rem)] min-h-0 grid-cols-[minmax(0,1fr)_14rem] gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] lg:h-[calc(100dvh-8rem)] lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_14rem] gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] lg:grid-cols-[minmax(0,1fr)_minmax(22rem,28rem)]">
           <section className="min-h-0">
             <div className="flex h-full min-h-0 flex-col rounded-md border-2 border-neutral-700 bg-neutral-200/72 p-3 shadow-[inset_0_0_32px_rgb(255_255_255_/_0.45)] lg:p-4">
               <div className="mb-3 flex shrink-0 items-center justify-between gap-3">
